@@ -1,171 +1,289 @@
-# KaiOS 4 keyboard fix (TCL Flip 4 5G / T440W)
+This repo is for KaiOS 4. If you have a KaiOS 3 device, please go to the `kaios-debounced-keyboard` repo.
 
-The `kaios-debounced-keyboard` patch set, ported from
-the Nokia 2780 (KaiOS 3.1) to the **TCL Flip 4 5G, model T440W** (KaiOS 4.0,
-Gecko 123, Android 14 base).
+# KaiOS 4 keyboard debounce (TCL Flip 4 5G / T440W)
 
-Same feature set: same-key debounce/cooldown, the pink suggestion bar marker,
-the four-page emoji panel (stock / stock page 2 / multi-tap search /
-shortcuts), and predictive-mode next-word rules. Tuned on
-`http://keyboard.localhost/config.html`.
+Replaces the stock keyboard on the **TCL Flip 4 5G, model T440W** (KaiOS 4.0,
+Gecko 123, Android 14 base) with a patched build that adds a configurable
+**same-key debounce/cooldown**, a four-page emoji panel, and predictive-mode
+next-word rules. Nothing under `/system` is modified. The suggestion bar is pink
+so it is easy to tell that the patched build is live.
 
-Only the **keyboard** is ported here. Gallery / Video / System have their own
-plan at the bottom.
+The feature set is the same as `kaios-debounced-keyboard` (Nokia 2780,
+KaiOS 3.1). The code is rebuilt on top of the KaiOS 4.0 stock keyboard, because
+the T440W ships a different stock keyboard and the 3.1 build cannot be
+installed on it as-is.
 
-## What "ported" means (and why it is safe)
+## What this repo contains
 
-The 2780 patch was built on the KaiOS 3.1 stock keyboard. The T440W ships a
-**different** stock keyboard, so the patch could not simply be copied over. I
-diffed the 2780 stock keyboard (`zzz-kaios-keyboard-fix/kbd_backup/original/`)
-against `kaios-debounced-keyboard/app/` to isolate *your* changes from
-base-version drift. The result is small:
+- `app/` — patched keyboard source: the KaiOS 4.0 stock app plus
+  `js/debounce*.js`, `js/predict*.js`, `js/emoji_data.js`, `js/config.js` and
+  `config.html`.
+- `build/deploy/application.zip` — signed package (`META-INF/zigbert.rsa`,
+  `manifest.mf`, `.sf`), with its update manifest `build/deploy/m` and
+  `SHA256SUMS.txt`.
+- `build/rollback/` — stock keyboard packages for restoring the original.
+- `deploy/fs_recover.js` — rollback to the stock keyboard.
+- `deploy/probe.js`, `deploy/vroot_list.js` — read-only diagnostics (privileged
+  API probe, list of installed app vroots).
+- `tools/` — build, packaging, signing, the dev server and unit tests.
+- `profiles/100ms-cooldown.json` and `profiles/1s-cooldown.json` — reference
+  profiles.
+- `profiles/predict.json` — example prediction rules (the built-in defaults).
 
-**Added (9 files, unchanged):** `config.html`, `js/config.js`,
+## How the port is built
+
+Only the keyboard changes are carried over from the 3.1 build. Everything else
+is the KaiOS 4.0 stock keyboard.
+
+**Added (unchanged from the 3.1 build):** `config.html`, `js/config.js`,
 `js/debounce.js`, `js/debounce_config.js`, `js/debounce_core.js`,
 `js/emoji_data.js`, `js/predict_config.js`, `js/predict_core.js`,
 `js/predict_rules.js`
 
-**Modified:** `index.html` (7 script tags), `js/keypad_emoji.js` (stock file +
+**Modified:** `index.html` (script tags), `js/keypad_emoji.js` (stock file +
 appended emoji-panel block), manifests (version/origin).
 
-Everything else in the 2780 `app/` that differs from 4.0 stock
-(`keypad.js`, `keypad_t9.js`, `keypad_maps.js`, `keypad_symbols.js`,
-`keypad.json`, `imeconnect_sdk.js`, `keyboard.css`, locales, manifests) is
-**base-version drift, not your work** — so this build keeps the 4.0 stock
-files.
+**Kept from 4.0 stock:** `keypad.js`, `keypad_t9.js`, `keypad_maps.js`,
+`keypad_symbols.js`, `keypad.json`, `imeconnect_sdk.js`, `keyboard.css`,
+locales, and the 4.0-only files (`js/copy_paste.js`, `js/keypad_ftu.js`, the
+`ko-KR` / `zh-CN` locales, the extra `style/images/img-input-*` /
+`img-keypad-*` icons). The package also keeps 4.0's stock permissions.
 
-Verified before building:
+Compatibility checks against 4.0:
 
 | Check | Result |
 | --- | --- |
-| 3.1 stock vs 4.0 stock `keypad_emoji.js` | **byte-identical** — so `app/js/keypad_emoji.js` is 4.0-stock + your block, and could be copied wholesale |
-| `Keypad.prototype.handleKeyEvent` exists in 4.0 (the debounce hook) | yes |
-| Every `Symbols.prototype.*` hook the emoji block wraps (`_focus`, `_next`, `_sendSymbolByKey`, `_showOrHideEmoji`, `setActive`, `handleKeyup`, `start`, `getPages`) exists in 4.0 | yes, all |
-| `Emoji.prototype.start` (wrapped by the emoji block) exists in 4.0 | yes |
-
-What 4.0 gained that the 2780 base never had, and this build **keeps**:
-`js/copy_paste.js` (module), `js/keypad_ftu.js`, the `ko-KR` / `zh-CN`
-locales, and the extra `style/images/img-input-*` / `img-keypad-*` icons.
-
-The 2780 build dropped the `device-storage:sdcard` permission. This build
-**keeps 4.0's stock permissions** — stay as close to stock as possible on a
-newer OS until there is a reason not to.
+| 3.1 stock vs 4.0 stock `keypad_emoji.js` | byte-identical, so the emoji block applies unchanged |
+| `Keypad.prototype.handleKeyEvent` (the debounce hook) | present |
+| Every `Symbols.prototype.*` hook the emoji block wraps (`_focus`, `_next`, `_sendSymbolByKey`, `_showOrHideEmoji`, `setActive`, `handleKeyup`, `start`, `getPages`) | all present |
+| `Emoji.prototype.start` (wrapped by the emoji block) | present |
 
 ## Build
 
 ```sh
-./tools/build_deploy.sh          # -> build/deploy/application.zip + build/deploy/m
-node tools/test_predict.mjs      # 32 passed
-node tools/test_emoji.mjs        # 44 passed
-node tools/test_debounce_keys.mjs# 14 passed
+./tools/build_deploy.sh            # -> build/deploy/application.zip + build/deploy/m
+node tools/test_predict.mjs
+node tools/test_emoji.mjs
+node tools/test_debounce_keys.mjs
 ```
 
-`build_deploy.sh` is your script, unchanged, including the install trick that
-makes this an **update of the preloaded `keyboard` app** rather than a
-side-by-side `keyboard1`: it injects `b2g_features.origin = "keyboard"`, so the
-apps service repoints the `keyboard` vroot at
-`/data/local/webapps/installed/keyboard` instead of keeping `/system`'s copy.
-That is what makes the patched build the *live* keyboard without root.
+`build_deploy.sh` sets `b2g_features.origin` to `http://keyboard.localhost`
+(KaiOS 4 rejects the bare app name the 3.1 build used with `InvalidOrigin`).
+The install is treated as an **update of the preloaded `keyboard` app**
+rather than a side-by-side `keyboard1`, and the apps service points the
+`keyboard` vroot at `/data/local/webapps/installed/keyboard` instead of the
+copy in `/system`.
 
-Package: `build/deploy/application.zip`, 228,531 bytes, signed
-(`META-INF/zigbert.rsa` + `manifest.mf` + `.sf`), manifest verified to carry
-`origin=keyboard`, `role=input`, `name=Keyboard`.
+It also stamps every local `js/*.js` and `style/*.css` reference in
+`index.html` with `?v=<build timestamp>` (see the cache section below).
 
-## Deploy — the one open question on 4.0
+## Install
 
-Delivery is unchanged in shape: serve `build/deploy/` on the Mac, `adb reverse
-tcp:8088 tcp:8088`, then call `AppsManager.installPackage('http://127.0.0.1:8088/m')`
-from a **privileged** page on the phone.
+The package is installed with `scripts/kaios4-install-app.sh` from the
+`tcl-flip-4-root` repo:
 
-On the 2780 that privileged context came from the browser +
-`javascript:` URLs (JScalated loader, then `javascript:import('http://127.0.0.1:8088/d')`).
-**That is the piece not yet proven on KaiOS 4.** Two candidate routes, both
-unverified on this device:
-
-1. **Developer mode -> devtools (preferred).** 4.0 has
-   `Settings -> ... -> More information`, where the soft-key sequence
-   **Left, Left, Right, Left, Right, Right** toggles developer mode and sets
-   `debugger.remote-mode = adb-devtools` (see
-   `/system/b2g/webapps/settings/js/panels/about_more_info/panel.js`; the
-   regular Developer panel also exposes `debugger.remote-mode` as a select with
-   `adb-only` / `adb-devtools`). With that on, attach a DevTools client over
-   `adb forward` and evaluate JS in the `system` app frame — which has
-   `navigator.b2g.externalapi`, so it can mint the api-daemon session token and
-   drive `AppsManager` directly.
-2. **`javascript:` in the browser.** The known-3.1 route. Untested on 4.0.
-
-Note `system.localhost/proxy.html` — the privileged page the 2780 flow leaned
-on — is on 4.0 only a service-worker message relay
-(`/system/b2g/webapps/system/proxy.html`), so it is no longer an injection
-surface itself.
-
-## Why not root
-
-Not needed for this. The api-daemon that performs the install runs as root and
-writes `/data/local/webapps/installed/keyboard` itself. Root is only needed for
-things like the SIM slot or `/system` edits. See
-`unlock-kaios-4-sim-slot/KAIOS4-ADB-NOTES.md`.
-
-## Path forward for Gallery / Video / System
-
-Your `kaios-debounced-keyboard` repo already keeps the stock packages it builds
-against in `vendor/stock/{gallery,video,system,shared}` — pulled from the 2780.
-For 4.0 those bases are wrong, exactly like the keyboard was.
-
-Suggested shape, when we get to them:
-
-1. `tools/pull_stock.sh` already pulls
-   `/system/b2g/webapps/<app>/application.zip` over adb — on this phone it also
-   needs `keyboard` and `settings`. Pull from the **T440W** to
-   `vendor/stock-4.0/<app>/` (keep the 2780 copies where they are; the two sets
-   are not interchangeable).
-2. Port one app at a time, using the same method that worked here: diff
-   *their* changes against the base they were written on, confirm each hook
-   the patch wraps still exists in the 4.0 file, then build stock-4.0 + patch.
-   Do not copy a 3.1 app wholesale onto 4.0.
-3. Keep the `b2g_features.origin` trick per app. `origin` must equal that app's
-   preloaded folder name (`gallery`, `video`, `system`) for the install to
-   repoint the vroot instead of creating a sibling.
-4. System is the risky one: it is `role: system`, `core: true`, and owns the
-   window manager and service worker frame. Treat it as last, and only after
-   Gallery and Video have proven the install path on 4.0.
-
-Layout when we start:
-
-```
-kaios4-keyboard-fix/     # this repo (keyboard only)
-kaios4-apps/             # optional: gallery, video, system
-  vendor/stock-4.0/...
-  apps/{gallery,video,system}/...
-  tools/build_media_apps.py
+```sh
+scripts/kaios4-install-app.sh build/deploy/application.zip
 ```
 
-Splitting them keeps the keyboard — the thing you actually boot into and type
-with — independent of the app ports, so a bad Gallery build can never take the
-keyboard down with it.
+That script talks to the api-daemon apps actor over its unix socket
+(`/data/local/tmp/apps-uds.sock`). On KaiOS 4 this is the path that can replace
+a preloaded app such as `keyboard`; the WebSocket `installPackage(updateUrl)`
+path returns `InvalidOrigin` for them. It requires root (`adb root` /
+permissive SELinux), and it clears `/data/cache/*` after installing.
 
-## Updating the build on the phone: THE CACHE TRAP
+Reboot afterwards. Pink bar = patched keyboard live.
 
-Installing a new package is **not enough**. Gecko caches app documents and scripts **by URL**, and
-a reinstall keeps the same URLs, so the phone keeps running the old JS. This is silent: the server
-sends the new bytes, `curl` shows the new bytes, and nothing on screen changes.
+Tune it at `http://keyboard.localhost/config.html`. Changes apply without a
+redeploy and survive a reboot. The default same-key cooldown is 110 ms in every
+input mode, and the page also has 1 s and defaults buttons.
 
-Three separate patches were written and installed during the KaiOS 4 port with **zero** visible
-effect because of this. Diagnose it by comparing the *file the server sends* against the *URL the
-keyboard actually requests* (the api-daemon logs each request):
+### Updating the build: the cache trap
+
+Installing a new package is **not enough** on its own. Gecko caches app
+documents and scripts **by URL**, and a reinstall keeps the same URLs, so the
+phone keeps running the old JS. This fails silently: the server sends the new
+bytes, `curl` shows the new bytes, and nothing on screen changes.
+
+To diagnose it, compare the file the server sends against the URL the keyboard
+actually requests (the api-daemon logs each request):
 
 ```
 "GET /js/keypad_emoji.js HTTP/1.1" keyboard.localhost 200 7358
 ```
 
-If that request has **no query string**, the browser is running a cached `index.html` and never
-sees a versioned `<script src>`.
+If that request has **no query string**, the phone is running a cached
+`index.html` and never sees a versioned `<script src>`.
 
-Two defences, both in place now:
+Two defences are in place:
 
-1. `tools/build_deploy.sh` stamps every local `js/*.js` and `style/*.css` reference in
-   `index.html` with `?v=<build timestamp>`, so a new package means new URLs.
-2. `scripts/kaios4-install-app.sh` (in the sibling `tcl-flip-4-root` repo) wipes
-   `/data/cache/*` after installing, so a cached `index.html` cannot survive.
+1. `tools/build_deploy.sh` adds `?v=<build timestamp>` to every local script
+   and stylesheet, so each new package uses new URLs.
+2. `kaios4-install-app.sh` wipes `/data/cache/*` after installing, so a cached
+   `index.html` cannot survive.
 
-When debugging "my change did nothing", check the cache **before** re-reading your code.
+When a change appears to do nothing, check the cache before the code.
+
+## How the settings work
+
+A **bounce** is the key contact chattering and producing a ghost repeat of the
+same key: one press of 4 gives "44". Every rule compares a press only with the
+previous *kept* press of the **same key**, so typing different keys quickly is
+never affected.
+
+Only `0`–`9`, `*`, `#`, Backspace, the arrows and the soft keys are filtered.
+Select has its own simpler cooldown (below). Call, End and everything else are
+never touched.
+
+The soft keys, and Backspace on an empty field (where it works as Back), get
+the cooldown and the hard gap but never the soft window, so a real press is
+never delayed. That stops a bounced right soft key from skipping past the
+intended symbols page, and a bounce on the Backspace that deletes the last
+character from leaving the app as Back.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Enabled | on | Master switch for the whole filter. |
+| Hard gap | 45 ms | A press that comes less than this long after the same key is **released** is always dropped. |
+| Soft gap | 60 ms | Between hard gap and soft gap the press is held back for *Short hold* to decide. |
+| Short hold | 30 ms | In the soft window: released within 30 ms → bounce, dropped. Still held → real, delivered 30 ms late. |
+| Cooldown: T9 / Abc / abc / ABC / 123 | 110 ms each | A press that comes less than this long after the last kept **press** of the same key is dropped. One value per input mode. |
+| Select cooldown | 1000 ms | A second Select within this long after the last one is dropped. `0` turns it off. |
+| Show JS marker | off | A 10 px bar left of the suggestion strip: green if the current mode's cooldown is > 0, yellow if it is 0. |
+| Debug console log | off | Logs every decision (`[debounce] …`, `[predict] …`) to the console / `adb logcat`. |
+
+The multi-tap modes (Abc / abc / ABC) depend on fast repeats of the same key
+(2-2-2 = "c"), so their cooldown should stay short. 123 and T9 can go higher,
+since the same key is rarely needed twice in quick succession there.
+
+**Select cooldown.** In predictive mode, the first Select commits the
+highlighted word. If that press bounces, the second Select is no longer
+committing a word, so it goes to the app, and in Messages that sends the text.
+The Select cooldown drops that ghost. To send on purpose, wait at least **1 s**
+after the Select that picked the word.
+
+### Do they override each other?
+
+No. A press has to pass **both** checks, and the cooldown runs first
+(`app/js/debounce.js`). They measure from different moments: the cooldown
+counts from when a key is **pressed**, the gap rules count from when it is
+**released**. After a short tap both windows cover the bounce. After a long
+hold the cooldown has already run out by the time the key is released, so only
+the gap rules can catch a bounce.
+
+### Profiles
+
+The **100 ms** and **1 s** buttons (and `profiles/*-cooldown.json`) set hard
+gap, soft gap and short hold to 0 and set all five cooldowns to 100 or 1000 ms.
+They rely on the cooldown alone, so a bounce right after a long hold is not
+caught. That mostly matters for 100 ms. The 1 s profile also blocks fast
+multi-tap: 2-2-2 → "c" becomes impossible.
+
+## Emoji panel
+
+Press `*` for the symbols panel and the left soft key for emoji. The right soft
+key steps through four pages:
+
+1. **Page 1:** stock emoji 1–12.
+2. **Page 2:** stock emoji 13–24.
+3. **Search:** type with multi-tap (2–9 letters, 0 space, `#` clears,
+   Backspace deletes), then pick with the arrows and OK. Down/Up past the
+   edge of the grid moves through the results. An empty search lists every
+   emoji.
+4. **Shortcuts:** up to 12 saved texts. Keys 1–9, `*`, 0, `#` insert the
+   whole text at once, or move with the arrows and press OK. The bar above
+   the grid shows the full text of the one in focus.
+
+The row above the grid shows the 6 most recent emoji on pages 1 and 2 (press
+Up to reach it).
+
+Shortcuts are edited on `config.html` under **Shortcuts**, one per line, and
+stored in localStorage `keyboard.shortcuts.v1`. Until custom ones are saved,
+the defaults are the two JScalated loader lines and the dev-server import
+without the endpoint:
+
+```
+javascript:document.createElement('script')
+javascript:document.write(name)
+javascript:import('http://127.0.0.1:8088/')
+```
+
+Search covers the 1,805 emoji (Emoji 13.0, no skin-tone variants) that the
+phone's Noto Color Emoji font can draw. `app/js/emoji_data.js` is generated by
+`tools/gen_emoji_data.py` from Unicode's `emoji-test.txt` 13.0 and the CLDR 38
+English names. It loads the first time the search page opens. While typing
+there, the debounce filter uses the `abc` cooldown, so multi-tap works as long
+as that cooldown is below the tap speed.
+
+## Prediction rules (predictive / T9 mode)
+
+After TouchPal builds its word list, the keyboard can move a chosen word to the
+front, so it becomes the default:
+
+- `4` → always **"I"** (instead of "g").
+- `4663` → **"home"** after headed / going / went…, **"good"** after very / so /
+  pretty…, otherwise TouchPal's order.
+
+Rules are keyed by the exact digit sequence. Sequences without a rule are not
+touched and cost one object lookup per key press.
+
+```json
+{
+  "enabled": true,
+  "rules": {
+    "4":    { "first": "I" },
+    "9292": { "first": "wawa" },
+    "46": {
+      "I'm": ["^", "and", "but", "because"],
+      "go":  ["to", "let's", "can", "will"]
+    },
+    "4663": {
+      "home": ["headed", "going", "went", "back"],
+      "good": ["very", "so", "pretty", "a"]
+    }
+  }
+}
+```
+
+- `"first"`: always put that word first. It is added even if TouchPal doesn't
+  offer it (`9292` → "wawa").
+- Any other key is a word, mapped to the previous words that should put it
+  first. If several words match, the one listed first in the rule wins.
+  `"first"` beats them all. With no match, TouchPal's order is kept.
+- `"^"` means *no previous word*: the start of the field, or after `.` `!` `?`
+  or a new line.
+- Matching ignores case ("I" matches `"i"`), and apostrophes count as part of
+  a word ("there's"). Any characters are allowed in a word ("D&D"). Capitals
+  in a rule word are kept ("I", "I'm"). An all-lowercase rule word keeps
+  TouchPal's casing if TouchPal offers it.
+- Arrow keys still scroll through the whole list after a reorder.
+
+The full default set is in `profiles/predict.json`. There are three ways to
+change it, all on `config.html` under **Prediction rules**:
+
+1. **Edit on the phone**: change the JSON, **Validate**, **Save**.
+2. **Load from URL** via the dev server: run `python3 tools/serve.py` and
+   `tools/reverse-all.sh` (`adb reverse tcp:8088 tcp:8088`), then press
+   **Load** with `http://127.0.0.1:8088/profiles/predict.json`, and **Save**.
+3. **Load from URL** from the hosted copy:
+   `https://keyboard.elliscode.com/rules/predict.json`, edited at
+   `https://keyboard.elliscode.com/admin.html`. Press **Load**, then **Save**.
+   Any other URL works if it sends `Access-Control-Allow-Origin`, e.g. a raw
+   GitHub file or a gist.
+
+**Load** uses `XMLHttpRequest` rather than `fetch()`, because on KaiOS
+`fetch()` GETs from an installed app to CloudFront have failed with
+`NetworkError` while XHR to the same URL works. It sends no extra request
+headers, so there is no CORS preflight, and it adds a unique `?_=<timestamp>`
+to the URL so the phone's HTTP cache is never used. Network errors are retried
+up to 3 times. The last URL used with **Load** is remembered (localStorage
+`keyboard.predict.url.v1`).
+
+Saved rules apply within about 1 s, with no reboot. The **Test a rule** box
+shows what a rule does to a sample list without typing.
+
+## Rollback
+
+`build/rollback/` holds the stock keyboard packages, and `deploy/fs_recover.js`
+puts the stock keyboard vroot entry back (it renames the current entry to
+`keyboard.ours-<time>` and deletes nothing). Reboot afterwards.
