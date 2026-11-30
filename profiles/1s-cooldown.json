@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "GAP_HARD": 0,
+  "GAP_SOFT": 0,
+  "HOLD_SHORT": 0,
+  "COOLDOWN_T9": 1000,
+  "COOLDOWN_Abc": 1000,
+  "COOLDOWN_abc": 1000,
+  "COOLDOWN_ABC": 1000,
+  "COOLDOWN_123": 1000,
+  "SELECT_COOLDOWN": 1000,
+  "showMarker": false,
+  "debug": false
+}

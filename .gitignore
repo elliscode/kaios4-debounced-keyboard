@@ -1,0 +1,4 @@
+# large/derived artefacts; the critical packages live in build/rollback/
+*.img
+build/deploy/
+build/.work-*

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="22" viewBox="0 0 32 22">
+    <g fill="none" fill-rule="evenodd">
+        <g>
+            <g transform="translate(-80.000000, -203.000000) translate(80.000000, 203.000000)">
+                <rect width="32" height="22" fill="#FFF" rx="11"/>
+                <path fill="#000" fill-rule="nonzero" d="M17.616 15.576L20.055 14.276 17.659 11.086 21.312 10.828 20.957 8.121 16.95 9.238 17.391 5.285 14.576 5.285 15.017 9.238 11.096 8.121 10.677 10.807 14.308 11.086 11.934 14.276 14.469 15.555 15.94 12.214z"/>
+            </g>
+        </g>
+    </g>
+</svg>

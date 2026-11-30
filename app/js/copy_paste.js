@@ -1,0 +1,10 @@
+class CopyPaste{constructor(){this.panel=document.getElementById("copy-paste"),this.softKeys=document.getElementById("soft-keys"),this.currentFocus=null,this.shown=!1}showMenu(t,s){this.shown=!0,this.canCopy=t,this.canPaste=s,this.panel.classList.add("show"),this.panel.innerHTML=`
+      <div id="copy-paste-menu">
+        <div data-l10n-id="text-selection-title" class="select-title"></div>
+        <div id="copy-paste-items">
+          <div data-l10n-id="select-copy"
+               class="${t?"":"disabled"}">
+          </div>
+          <div data-l10n-id="paste" class="${s?"":"disabled"}"></div>
+        </div>
+      </div>`,this.currentFocus=t?0:1,this.menuItems=document.getElementById("copy-paste-items"),this.menuItems.children[this.currentFocus].classList.add("current"),this.softKeys.classList.remove("browser"),this.panel.setAttribute("dir",document.dir),this.updateSoftKeys()}updateSoftKeys(){this.shown?(this.softKeys.style.opacity="1",this.softKeys.children[0].dataset.l10nId="cancel",this.softKeys.children[1].dataset.l10nId="select",this.softKeys.children[2].dataset.l10nId="",this.softKeys.children[2].textContent="",this.softKeys.children[2].removeAttribute("data-icon")):(this.softKeys.style.opacity="0",this.softKeys.children[0].dataset.l10nId="",this.softKeys.children[1].dataset.l10nId="")}isActive(){return this.shown}handleKeydown(t){switch(t){case"Enter":var s=0===this.currentFocus?"copy":"paste";this.doAction(s);break;case"SoftLeft":case"Backspace":this.doAction("closeCopyPaste");break;case"ArrowUp":case"ArrowDown":this.canCopy&&this.canPaste&&(this.menuItems.children[this.currentFocus].classList.remove("current"),this.currentFocus=0<this.currentFocus?0:1,this.menuItems.children[this.currentFocus].classList.add("current"))}}doAction(t){this.closeMenu(),window.dispatchEvent(new CustomEvent("keypad-action",{detail:{action:t}}))}closeMenu(){this.shown=!1,this.updateSoftKeys(),this.panel.classList.remove("show")}}export default CopyPaste;
